@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khám Phá Dãy Hoạt Động Hóa Học - Hiện tượng chân thực</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            touch-action: none;
+        }
+
+        .glass-tube {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-bottom-left-radius: 40px;
+            border-bottom-right-radius: 40px;
+            width: 75px;
+            height: 250px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset -5px 0 10px rgba(255,255,255,0.1);
+        }
+
+        .liquid {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 120px; /* Dung dịch AgNO3 */
+            background: rgba(230, 245, 255, 0.2);
+            transition: background 4s ease;
+            z-index: 10;
+        }
+
+        /* Hiệu ứng mặt nước */
+        .liquid::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.4);
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.3);
+        }
+
+        .liquid.reacted {
+            background: rgba(0, 120, 255, 0.45); 
+        }
+
+        /* Dây đồng lò xo */
+        .cu-spring {
+            cursor: grab;
+            position: absolute;
+            z-index: 5;
+            user-select: none;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5));
+        }
+
+        .cu-spring:active {
+            cursor: grabbing;
+        }
+
+        .cu-spring.in-tube-anim {
+            transition: all 0.8s cubic-bezier(0.47, 0, 0.745, 0.715);
+        }
+
+        /* Lớp bạc bám: Trùng khớp tuyệt đối với Cu */
+        #silver-layer {
+            opacity: 0;
+            stroke: #d1d1d1;
+            stroke-width: 6;
+            filter: url(#crystal-filter);
+            transition: opacity 4s ease 0.5s, stroke-width 4s ease 0.5s;
+            stroke-linecap: round;
+            fill: none;
+        }
+
+        /* Hiệu ứng bóng lấp lánh */
+        #silver-shimmer {
+            opacity: 0;
+            stroke: #ffffff;
+            stroke-width: 2;
+            stroke-dasharray: 2, 6;
+            filter: blur(1px);
+            transition: opacity 4s ease 1s;
+            fill: none;
+        }
+
+        .reacted #silver-layer {
+            opacity: 1;
+            stroke-width: 11; /* Bạc dày lên bao phủ lấy dây đồng */
+        }
+
+        .reacted #silver-shimmer {
+            opacity: 0.8;
+            animation: shimmer-anim 3s infinite linear;
+        }
+
+        @keyframes shimmer-anim {
+            0% { stroke-dashoffset: 0; }
+            100% { stroke-dashoffset: 30; }
+        }
+
+        /* Khung 3D */
+        .panel-3d {
+            background-color: #FFFDE7;
+            border: 2px solid #FBC02D;
+            border-radius: 15px;
+            box-shadow: 0 10px 0px 0px #F9A825, 0 15px 25px rgba(0,0,0,0.3);
+            padding: 20px;
+            width: 550px;
+            min-height: 130px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+            transform: perspective(1000px) rotateX(5deg);
+        }
+
+        .btn-chemical {
+            background: #2E7D32;
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-weight: bold;
+            box-shadow: 0 4px #1B5E20;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .btn-chemical:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px #1B5E20;
+        }
+
+        .equation {
+            margin-top: 20px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            display: none;
+        }
+
+        .equation.show {
+            display: block;
+        }
+
+        .reset-btn {
+            background: #D32F2F;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px #8B0000;
+        }
+
+        .target-hint {
+            position: absolute;
+            top: -30px;
+            width: 80px;
+            height: 50px;
+            border: 2px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="flex flex-col items-center w-full max-w-5xl relative h-full py-10">
+        <h1 class="text-3xl font-bold mb-12 flex items-center gap-4 text-yellow-500 uppercase tracking-wider text-center">
+            🧪 KHÁM PHÁ DÃY HOẠT ĐỘNG HÓA HỌC ⚗️
+        </h1>
+
+        <div class="flex-1 w-full flex justify-center items-start gap-40 relative pt-20">
+            
+            <!-- Ống nghiệm -->
+            <div class="flex flex-col items-center relative" id="tube-container">
+                <div class="target-hint"></div>
+                <div class="glass-tube">
+                    <div id="liquid-ref" class="liquid"></div>
+                </div>
+                <!-- Đã bỏ uppercase để ký hiệu AgNO3 chính xác -->
+                <p class="mt-6 font-bold text-blue-300 text-lg">Dung dịch AgNO<sub>3</sub></p>
+            </div>
+
+            <!-- Dây đồng có thể kéo -->
+            <div class="flex flex-col items-center" style="width: 120px;">
+                <div id="cu-draggable" class="cu-spring">
+                    <svg width="80" height="160" viewBox="0 0 60 130">
+                        <defs>
+                            <filter id="crystal-filter">
+                                <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" result="noise" />
+                                <feDisplacementMap in="SourceGraphic" in2="noise" scale="3" />
+                            </filter>
+                        </defs>
+
+                        <!-- Dây Cu nguyên bản -->
+                        <path id="cu-path" d="M30 10 C10 10, 10 25, 30 25 C50 25, 50 40, 30 40 C10 40, 10 55, 30 55 C50 55, 50 70, 30 70 C10 70, 10 85, 30 85 C50 85, 50 100, 30 100 C10 100, 10 115, 30 115" 
+                              fill="none" stroke="#B87333" stroke-width="6" stroke-linecap="round"/>
+                        
+                        <!-- Lớp bạc bám -->
+                        <path id="silver-layer" d="M30 40 C10 40, 10 55, 30 55 C50 55, 50 70, 30 70 C10 70, 10 85, 30 85 C50 85, 50 100, 30 100 C10 100, 10 115, 30 115" 
+                              stroke-linecap="round" fill="none" />
+                        
+                        <!-- Hiệu ứng lấp lánh -->
+                        <path id="silver-shimmer" d="M30 40 C10 40, 10 55, 30 55 C50 55, 50 70, 30 70 C10 70, 10 85, 30 85 C50 85, 50 100, 30 100 C10 100, 10 115, 30 115" 
+                              stroke-linecap="round" fill="none" />
+                    </svg>
+                    <!-- Đã bỏ uppercase để ký hiệu Cu chính xác -->
+                    <p id="cu-label" class="text-center font-bold text-orange-400 mt-2 text-xs">Kéo dây Cu vào ống</p>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="panel-3d mb-10">
+            <button class="btn-chemical" onclick="toggleEquation()">Phản ứng hóa học</button>
+            <div id="equation-display" class="equation text-green-900 text-center">
+                Cu + 2AgNO<sub>3</sub> → Cu(NO<sub>3</sub>)<sub>2</sub> + 2Ag ↓
+            </div>
+        </div>
+
+        <div class="absolute bottom-10 right-10 w-1/3 flex justify-end">
+            <button class="reset-btn" onclick="resetExperiment()">Làm lại thí nghiệm</button>
+        </div>
+    </div>
+
+    <script>
+        const draggable = document.getElementById('cu-draggable');
+        const tube = document.getElementById('tube-container');
+        const liquid = document.getElementById('liquid-ref');
+        const eqDisplay = document.getElementById('equation-display');
+        
+        let isDragging = false;
+        let startX, startY, initialLeft, initialTop;
+        let hasReacted = false;
+
+        draggable.addEventListener('pointerdown', dragStart);
+        window.addEventListener('pointermove', dragMove);
+        window.addEventListener('pointerup', dragEnd);
+
+        function dragStart(e) {
+            if (hasReacted) return;
+            isDragging = true;
+            const rect = draggable.getBoundingClientRect();
+            startX = e.clientX;
+            startY = e.clientY;
+            initialLeft = rect.left;
+            initialTop = rect.top;
+            draggable.style.transition = 'none';
+            draggable.setPointerCapture(e.pointerId);
+        }
+
+        function dragMove(e) {
+            if (!isDragging) return;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            draggable.style.left = (initialLeft + dx) + 'px';
+            draggable.style.top = (initialTop + dy) + 'px';
+            draggable.style.position = 'fixed';
+            draggable.style.margin = '0';
+        }
+
+        function dragEnd(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            const tubeRect = tube.getBoundingClientRect();
+            const cuRect = draggable.getBoundingClientRect();
+            const isInsideTubeX = (cuRect.left + cuRect.width/2 > tubeRect.left) && (cuRect.left + cuRect.width/2 < tubeRect.right);
+            const isAtTubeHeight = (cuRect.top < tubeRect.bottom) && (cuRect.bottom > tubeRect.top - 100);
+
+            if (isInsideTubeX && isAtTubeHeight) {
+                snapIntoTube(tubeRect);
+            } else {
+                returnToOrigin();
+            }
+        }
+
+        function snapIntoTube(tubeRect) {
+            hasReacted = true;
+            draggable.classList.add('in-tube-anim');
+            
+            draggable.style.left = (tubeRect.left + (tubeRect.width - 80)/2) + 'px';
+            draggable.style.top = (tubeRect.top + 90) + 'px'; 
+
+            document.getElementById('cu-label').style.opacity = '0';
+            setTimeout(() => {
+                liquid.classList.add('reacted');
+                draggable.classList.add('reacted');
+            }, 800);
+        }
+
+        function returnToOrigin() {
+            draggable.style.transition = 'all 0.5s ease';
+            draggable.style.position = 'relative';
+            draggable.style.left = '0';
+            draggable.style.top = '0';
+        }
+
+        function toggleEquation() {
+            eqDisplay.classList.toggle('show');
+        }
+
+        function resetExperiment() {
+            hasReacted = false;
+            draggable.classList.remove('in-tube-anim', 'reacted');
+            liquid.classList.remove('reacted');
+            eqDisplay.classList.remove('show');
+            document.getElementById('cu-label').style.opacity = '1';
+            returnToOrigin();
+        }
+    </script>
+</body>
+</html>
